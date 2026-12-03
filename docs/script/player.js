@@ -157,6 +157,15 @@ async function abrir(chave, lista = [chave], indice = 0) {
   if (version !== playerVersion) return;
   dock.classList.remove('carregando');
 
+  // Álbum ou artista: busca as faixas e toca a primeira prévia, com as demais na fila.
+  if ((item.kind === 'album' || item.kind === 'artist') && item.source !== 'spotify') {
+    try {
+      const data = await api((item.kind === 'album' ? '/api/music/album/' : '/api/music/artist/') + encodeURIComponent(item.id));
+      if (version !== playerVersion) return;
+      const faixas = (data.tracks || []).filter(t => t.previewUrl).map(t => remember({ ...t, kind: 'track', source: t.source || 'deezer', artist: t.artist || data.artist || item.artist || item.name, artistId: t.artistId || data.artistId || item.artistId || '', album: t.album || (item.kind === 'album' ? item.name : ''), albumId: t.albumId || (item.kind === 'album' ? item.id : ''), image: t.image || data.image || item.image }));
+      if (faixas.length) { abrir(faixas[0], faixas, 0); return; }
+    } catch { /* cai na mensagem abaixo */ }
+  }
   const src = safeUrl(item.previewUrl);
   if (src) {
     audio.src = src;
