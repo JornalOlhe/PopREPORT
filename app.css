@@ -695,7 +695,7 @@ body.player-aberto{overflow:hidden}
 @media(prefers-reduced-motion:reduce){.dock.aberto .dk-art{animation:none}}
 
 /* === DISCO 3D QUE ACOMPANHA A ROLAGEM (só desktop largo) === */
-.disco-fixo{position:fixed!important;inset:0;width:100vw!important;height:100vh!important;z-index:12;pointer-events:none;opacity:var(--o,1);transition:opacity .2s linear}
+.disco-fixo{position:fixed!important;inset:0;width:100vw!important;height:100vh!important;z-index:12;pointer-events:none}
 .disco-fixo.oculto{visibility:hidden}
 .tem-3d .hero-shade{background:linear-gradient(90deg,#0a0813f2 0%,#0a0813b3 45%,#0a081300 70%)}
 @media(min-width:1100px){
