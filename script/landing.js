@@ -248,11 +248,26 @@ function ligarClimas() {
   });
 }
 
+// "Em alta agora": top 10 do Deezer com tocar, embaralhar e + para adicionar à playlist.
+async function carregarTop() {
+  const lista = document.getElementById('topLista'); if (!lista || !window.PopReportMusic?.chart) return;
+  const status = document.getElementById('topStatus');
+  try {
+    const faixas = await PopReportMusic.chart(10);
+    lista.innerHTML = faixas.map((x, i) => row(x, i)).join('');
+    const chaves = () => faixas.map(x => remember(x));
+    document.getElementById('topPlay').onclick = () => window.PopReportPlayer?.tocarLista(chaves(), false);
+    document.getElementById('topShuffle').onclick = () => window.PopReportPlayer?.tocarLista(chaves(), true);
+    status.textContent = 'Ranking mundial do Deezer, atualizado a cada visita.';
+  } catch { status.textContent = 'Não foi possível carregar o ranking agora.'; }
+}
+
 document.documentElement.classList.add('js');
 document.addEventListener('DOMContentLoaded', () => {
   new Cena().iniciar();
   if (document.getElementById('fxShow')) new Vitrine(document.getElementById('fxShow')).iniciar();
   new Revelador().iniciar();
   ligarClimas();
+  carregarTop();
   document.readyState === 'complete' ? agendar3D() : addEventListener('load', agendar3D, { once: true });
 });

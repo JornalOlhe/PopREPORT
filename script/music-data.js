@@ -103,6 +103,8 @@ async function detail(kind, id, offset = 0) {
   const data = await dz(`/${kind}/${id}`);
   return kind === 'album' ? { ...album(data), tracks: (data.tracks?.data || []).map((t, i) => track({ ...t, track_position: t.track_position || i + 1, album: data, artist: t.artist || data.artist })), totalTracks: data.nb_tracks } : track(data);
 }
-if (typeof module !== 'undefined' && module.exports) module.exports = { search, detail, biography, discography, sortByRelease };
-else root.PopReportMusic = { search, detail, biography, discography, sortByRelease };
+// Mais tocadas agora no Deezer (ranking público).
+async function chart(limit = 10) { return ((await dz(`/chart/0/tracks?limit=${limit}`)).data || []).map(track); }
+if (typeof module !== 'undefined' && module.exports) module.exports = { search, detail, biography, discography, sortByRelease, chart };
+else root.PopReportMusic = { search, detail, biography, discography, sortByRelease, chart };
 })(globalThis);
