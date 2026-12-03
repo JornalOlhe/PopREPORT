@@ -6,8 +6,8 @@
 // são mapas de anisotropia (direção tangente de cada sulco) e de rugosidade (um anel por faixa).
 // É isso que cria as duas "cunhas" de luz que ficam paradas enquanto o disco gira, como num disco de verdade.
 //
-// Cada seção da página diz onde o disco deve ficar com data-disco="x y escala inclinação opacidade"
-// (x e y de -1 a 1 na tela). O disco sempre fica na faixa lateral sem texto e some sobre grades e cartões.
+// A cada rolagem o disco procura o maior espaço livre da tela (sem texto, cartão ou botão) e vai até lá,
+// diminuindo quando o espaço é pequeno. Assim ele acompanha a página inteira sem cobrir nada.
 import {
   WebGLRenderer, Scene, PerspectiveCamera, Group, Mesh, CircleGeometry, CylinderGeometry, RingGeometry,
   MeshPhysicalMaterial, MeshStandardMaterial, MeshBasicMaterial, CanvasTexture, SRGBColorSpace,
@@ -96,8 +96,7 @@ function criarDisco() {
 
 function iniciar() {
   const canvas = document.getElementById('scene3d'); if (!canvas) return;
-  const home = document.getElementById('screen-discover');
-  const reduzir = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const reduzir = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let renderer;
   try { renderer = new WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'high-performance' }); }
   catch { return; } // sem WebGL: fica o vinil em SVG do hero
@@ -117,57 +116,81 @@ function iniciar() {
   const palco = new Group(), inclina = new Group(), disco = criarDisco();
   inclina.add(disco); palco.add(inclina); cena.add(palco);
 
-  // Pontos de parada lidos das seções.
-  let paradas = [], vw = 1, vh = 1;
+  // Onde o disco cabe: procura, na tela atual, o maior quadrado livre entre textos, cartões e botões.
+  // Ele sempre acompanha a rolagem; se não houver espaço, diminui até caber numa margem.
+  const OBSTACULOS = 'header .brand, header nav, .nums, h1, h2, h3, p, label, input, select, textarea, button, a.pill, .search, .card, .mood, .track, .faq-it, .nums > *, .marq, .method-list li, .method-big, .pill-it, .foot-top, .foot-mark, .chips, .steps, .grid, .tracks, .form-card, .album-preview, .picked, .bio, .artist-hero, .dock-in, .pl-bar, .cta-lp > *, .lp-about, .hero-foot, .addpop, .toast.on';
+  let candidatos = [], vw = 1, vh = 1, porPx = 1;
   function medir() {
     vw = innerWidth; vh = innerHeight;
     renderer.setSize(vw, vh, false); camera.aspect = vw / vh; camera.updateProjectionMatrix();
-    paradas = [...document.querySelectorAll('[data-disco]')].filter(el => el.offsetParent !== null).map(el => {
-      const [x, y, s, t, o] = el.dataset.disco.split(/\s+/).map(Number);
+    porPx = 2 * Math.tan(MathUtils.degToRad(camera.fov / 2)) * camera.position.z / vh;
+    candidatos = [...document.querySelectorAll(OBSTACULOS)].filter(el => !el.closest('[hidden]') && !el.closest('.disco-fixo'));
+    precisaLugar = true;
+  }
+  const destino = { x: 0, y: 0, d: 0 };
+  let precisaLugar = true;
+  function lugarLivre() {
+    const topo = (document.querySelector('header')?.getBoundingClientRect().bottom || 0) + 14;
+    const dock = document.getElementById('dock');
+    const base = (dock && !dock.hidden ? dock.getBoundingClientRect().top : vh) - 14;
+    const obs = [];
+    for (const el of candidatos) {
       const r = el.getBoundingClientRect();
-      return { em: r.top + scrollY + r.height / 2 - vh / 2, x, y, s, t, o };
-    }).sort((a, b) => a.em - b.em);
-  }
-  const suave = k => k * k * (3 - 2 * k);
-  function alvo() {
-    if (!paradas.length) return { x: 0, y: 0, s: 1, t: .5, o: 0 };
-    const y = scrollY;
-    if (y <= paradas[0].em) return paradas[0];
-    for (let i = 0; i < paradas.length - 1; i++) {
-      const a = paradas[i], b = paradas[i + 1];
-      if (y <= b.em) { const k = suave((y - a.em) / Math.max(1, b.em - a.em)); const m = (p, q) => p + (q - p) * k; return { x: m(a.x, b.x), y: m(a.y, b.y), s: m(a.s, b.s), t: m(a.t, b.t), o: m(a.o, b.o) }; }
+      if (r.width < 2 || r.height < 2 || r.bottom < topo || r.top > base) continue;
+      if (r.width > vw * .92 && r.height > vh * .7) continue; // fundos que ocupam a tela inteira
+      obs.push(r);
     }
-    return paradas[paradas.length - 1];
+    const folga = 18, livre = (cx, cy, d) => {
+      const l = cx - d / 2 - folga, t = cy - d / 2 - folga, rr = cx + d / 2 + folga, b = cy + d / 2 + folga;
+      if (l < 8 || rr > vw - 8 || t < topo || b > base) return false;
+      for (const o of obs) if (l < o.right && rr > o.left && t < o.bottom && b > o.top) return false;
+      return true;
+    };
+    const maximo = Math.min(480, (base - topo) * .9, vw * .36);
+    for (let d = maximo; d >= 46; d *= .88) {
+      let melhor = null, dist = Infinity;
+      const passo = Math.max(14, d / 6);
+      for (let cx = vw - d / 2 - 12; cx >= d / 2 + 12; cx -= passo) {
+        for (let cy = topo + d / 2 + folga; cy <= base - d / 2 - folga; cy += passo) {
+          if (!livre(cx, cy, d)) continue;
+          // fica perto de onde já estava (movimento contínuo) e prefere o lado direito
+          const custo = Math.hypot(cx - destino.x, cy - destino.y) + (vw - cx) * .25;
+          if (custo < dist) { dist = custo; melhor = [cx, cy]; }
+        }
+      }
+      if (melhor) { destino.x = melhor[0]; destino.y = melhor[1]; destino.d = d; return; }
+    }
+    destino.x = vw - 40; destino.y = base - 40; destino.d = 46; // último recurso: bem pequeno no canto
   }
 
-  // Estado atual (amortecido) e entrada do mouse.
-  const atual = { x: .55, y: 0, s: 1, t: .5, o: 0 };
-  let mx = 0, my = 0, giro = 0, ultimoScroll = scrollY, velocidade = 0, rodando = false, visivel = true;
+  const atual = { x: vw * .75, y: vh * .5, d: 0 };
+  let mx = 0, my = 0, giro = 0, ultimoScroll = scrollY, velocidade = 0, rodando = false, visivel = true, quadros = 0, primeiro = true;
   addEventListener('pointermove', e => { mx = e.clientX / vw * 2 - 1; my = e.clientY / vh * 2 - 1; }, { passive: true });
-  addEventListener('scroll', () => { velocidade += (scrollY - ultimoScroll) * .0009; ultimoScroll = scrollY; pedir(); }, { passive: true });
+  addEventListener('scroll', () => { velocidade += (scrollY - ultimoScroll) * .0009; ultimoScroll = scrollY; precisaLugar = true; pedir(); }, { passive: true });
 
-  function quadro(agora) {
+  function quadro() {
     rodando = false;
-    if (!visivel || home.hidden) { canvas.classList.add('oculto'); return; }
-    const a = alvo(), k = reduzir ? 1 : .085;
-    for (const c of ['x', 'y', 's', 't', 'o']) atual[c] += (a[c] - atual[c]) * k;
-    canvas.classList.toggle('oculto', atual.o < .02);
-    canvas.style.setProperty('--o', atual.o.toFixed(3));
-    // Converte x/y da tela (-1..1) para o mundo na distância da câmera.
-    const altura = 2 * Math.tan(MathUtils.degToRad(camera.fov / 2)) * camera.position.z, largura = altura * camera.aspect;
-    palco.position.set(atual.x * largura / 2, -atual.y * altura / 2, 0);
-    palco.scale.setScalar(atual.s * Math.min(1, largura / 16));
-    inclina.rotation.x = -.95 * atual.t + my * .08;
-    inclina.rotation.y = .35 * atual.t - mx * .12;
+    if (!visivel) return;
+    if (precisaLugar || ++quadros % 20 === 0) { lugarLivre(); precisaLugar = false; }
+    if (primeiro) { Object.assign(atual, destino); primeiro = false; }
+    const k = reduzir ? 1 : .12;
+    atual.x += (destino.x - atual.x) * k; atual.y += (destino.y - atual.y) * k; atual.d += (destino.d - atual.d) * k;
+    // pixels da tela -> mundo 3D no plano do disco
+    palco.position.set((atual.x - vw / 2) * porPx, -(atual.y - vh / 2) * porPx, 0);
+    palco.scale.setScalar(Math.max(.01, atual.d * porPx / (2 * RAIO) * .92));
+    const t = .55 + .2 * Math.sin(scrollY / 900);
+    inclina.rotation.x = -.95 * t + my * .08;
+    inclina.rotation.y = .35 * t - mx * .12;
     velocidade *= .92; giro += (reduzir ? 0 : .006) + velocidade;
     disco.rotation.z = -giro;
     renderer.render(cena, camera);
-    if (!reduzir && (Math.abs(a.o - atual.o) > .002 || atual.o > .02)) pedir();
+    if (!reduzir) pedir();
   }
   function pedir() { if (!rodando) { rodando = true; requestAnimationFrame(quadro); } }
 
   addEventListener('resize', () => { medir(); pedir(); });
   new ResizeObserver(() => { medir(); pedir(); }).observe(document.body);
+  new MutationObserver(() => { clearTimeout(medir.t); medir.t = setTimeout(() => { medir(); pedir(); }, 120); }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'class', 'open'] });
   document.addEventListener('visibilitychange', () => { visivel = !document.hidden; pedir(); });
   addEventListener('popstate', () => setTimeout(() => { medir(); pedir(); }, 60));
   document.addEventListener('click', () => setTimeout(() => { medir(); pedir(); }, 80));
