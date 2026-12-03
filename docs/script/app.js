@@ -35,7 +35,6 @@ function showScreen(state,focus=true){
   const navScreen=screen==='form'?'library':screen;
   document.querySelectorAll('nav [data-screen]').forEach(a=>{if(a.dataset.screen===navScreen)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');});
   document.title=({discover:'Descobrir',artist:'Artista',library:'Playlists',form:'Criar playlist'})[screen]+' — popreport';
-  if(dialog.open)dialog.close();
   window.PopReportBuilder?.close();
   if(screen==='artist')loadArtist(state.id); else profileVersion++;
   if(screen==='library')loadLibrary();

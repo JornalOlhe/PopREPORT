@@ -28,4 +28,7 @@ function libraryItem(x) {
   const source = x.source || 'spotify';
   return { ...x, kind: 'track', name: x.track, id: x.externalId || x.spotifyId || x.id, source, spotifyUrl: source === 'spotify' ? (x.spotifyUrl || x.url || '') : '' };
 }
-function row(x, i) { return `<article class="track"><span class="number">${i + 1}</span>${photo(x)}<div class="track-info"><strong>${esc(x.name)}</strong><small>${artistLink(x)}${x.album ? ` · ${esc(x.album)}` : ''}${Number(x.duration) > 0 ? ` · ${Math.floor(x.duration/60)}:${String(Math.round(x.duration%60)).padStart(2,'0')}` : ''}</small></div>${play(x)}</article>`; }
+const plusIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z"/></svg>';
+function addBtn(x) { return x.kind === 'track' ? `<button type="button" class="add-to" data-addto="${esc(remember(x))}" aria-label="Adicionar ${esc(x.name)} a uma playlist" title="Adicionar à playlist">${plusIcon}</button>` : ''; }
+function toast(msg, kind = '') { let t = $('#toast'); if (!t) { t = document.createElement('div'); t.id = 'toast'; t.setAttribute('role', 'status'); document.body.append(t); } t.textContent = msg; t.className = 'toast on ' + kind; clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), 2800); }
+function row(x, i) { return `<article class="track"><span class="number">${i + 1}</span>${photo(x)}<div class="track-info"><strong>${esc(x.name)}</strong><small>${artistLink(x)}${x.album ? ` · ${esc(x.album)}` : ''}${Number(x.duration) > 0 ? ` · ${Math.floor(x.duration/60)}:${String(Math.round(x.duration%60)).padStart(2,'0')}` : ''}</small></div>${addBtn(x)}${play(x)}</article>`; }

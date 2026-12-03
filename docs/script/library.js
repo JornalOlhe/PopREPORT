@@ -30,6 +30,7 @@ async function loadLibrary() {
       const playlist=collection.playlists.find(p=>String(p.id)===sel);
       $('#playlistBack').hidden=!playlist;
       $('#playlistDelete').hidden=!playlist;
+      $('#playlistActions').hidden=!playlist;
       if(!playlist){
         $('#collectionTitle').textContent='Suas playlists';
         $('#playlistSummary').textContent='';
@@ -44,7 +45,7 @@ async function loadLibrary() {
       $('#playlistSummary').textContent=playlist.description || '';
       $('#collectionTitle').textContent=playlist.name;
       $('#library').innerHTML=`<div class="tracks">${selected.map((x,i)=>row(libraryItem(x),i).replace(/<\/article>$/,`<button type="button" class="pill small" data-remove="${esc(x.id)}" aria-label="Remover ${esc(x.track)} da playlist">Remover</button></article>`)).join('')}</div>`;
-      status(selected.length?`${selected.length} música${selected.length===1?'':'s'}.`:'Esta playlist ainda não tem músicas. Use + Nova playlist para adicionar.');
+      status(selected.length?`${selected.length} música${selected.length===1?'':'s'}.`:'Esta playlist ainda não tem músicas. Toque em + Adicionar mais músicas.');
     }
     $('#library').onclick=async ev=>{
       const rm=ev.target.closest('[data-remove]');
@@ -65,6 +66,10 @@ async function loadLibrary() {
         await loadLibrary();
       }catch(e){status(e.message,true);}
     };
+    const plKeys=()=>{const p=collection.playlists.find(q=>String(q.id)===sel);return (p?p.songIds:[]).map(id=>songs.find(s=>String(s.id)===String(id))).filter(Boolean).map(x=>remember(libraryItem(x)));};
+    $('#plPlayAll').onclick=()=>window.PopReportPlayer?.tocarLista(plKeys(),false);
+    $('#plShuffle').onclick=()=>window.PopReportPlayer?.tocarLista(plKeys(),true);
+    $('#plAddMore').onclick=()=>{window.PopReportPending=sel;};
     $('#playlistBack').onclick=()=>open('');
     render();
   }catch(e){if(version===collectionVersion)status(e.message,true);}
