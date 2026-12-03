@@ -103,8 +103,26 @@ async function detail(kind, id, offset = 0) {
   const data = await dz(`/${kind}/${id}`);
   return kind === 'album' ? { ...album(data), tracks: (data.tracks?.data || []).map((t, i) => track({ ...t, track_position: t.track_position || i + 1, album: data, artist: t.artist || data.artist })), totalTracks: data.nb_tracks } : track(data);
 }
-// Mais tocadas agora no Deezer (ranking público).
-async function chart(limit = 10) { return ((await dz(`/chart/0/tracks?limit=${limit}`)).data || []).map(track); }
+// Mais tocadas agora NO MUNDO: playlist oficial "Top Worldwide" (Deezer Charts), atualizada pela Deezer.
+// O /chart/0 da Deezer segue o país de quem acessa (no Brasil vira o Top Brasil), por isso não é usado primeiro.
+const TOP_WORLDWIDE = '3155776842';
+const ehGlobal = p => /worldwide|global|mundo/i.test(p?.title || '') && /deezer/i.test(p?.creator?.name || p?.user?.name || 'deezer');
+async function chart(limit = 10) {
+  const daPlaylist = async id => {
+    const p = await dz(`/playlist/${id}`);
+    if (!ehGlobal(p)) throw new Error('playlist inesperada');
+    return { tracks: (p.tracks?.data || []).slice(0, limit).map(track), scope: 'mundo' };
+  };
+  try { const r = await daPlaylist(TOP_WORLDWIDE); if (r.tracks.length) return r.tracks; } catch { /* tenta pela busca */ }
+  try {
+    const busca = await dz('/search/playlist?q=' + encodeURIComponent('Top Worldwide') + '&limit=10');
+    const oficial = (busca.data || []).find(p => /^top worldwide$/i.test(p.title) && /deezer charts/i.test(p.user?.name || ''));
+    if (oficial) { const r = await daPlaylist(oficial.id); if (r.tracks.length) return r.tracks; }
+  } catch { /* último recurso abaixo */ }
+  const reserva = ((await dz(`/chart/0/tracks?limit=${limit}`)).data || []).map(track);
+  reserva.scope = 'local';
+  return reserva;
+}
 if (typeof module !== 'undefined' && module.exports) module.exports = { search, detail, biography, discography, sortByRelease, chart };
 else root.PopReportMusic = { search, detail, biography, discography, sortByRelease, chart };
 })(globalThis);

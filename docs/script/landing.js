@@ -248,18 +248,26 @@ function ligarClimas() {
   });
 }
 
-// "Em alta agora": top 10 do Deezer com tocar, embaralhar e + para adicionar à playlist.
+// "Em alta agora": top 10 MUNDIAL (Deezer "Top Worldwide") com tocar, embaralhar e +.
+// Atualiza sozinho a cada 15 minutos e quando a aba volta a ficar visível.
+let topCarregadoEm = 0;
 async function carregarTop() {
   const lista = document.getElementById('topLista'); if (!lista || !window.PopReportMusic?.chart) return;
   const status = document.getElementById('topStatus');
   try {
     const faixas = await PopReportMusic.chart(10);
+    if (!faixas.length) throw new Error('vazio');
     lista.innerHTML = faixas.map((x, i) => row(x, i)).join('');
     const chaves = () => faixas.map(x => remember(x));
     document.getElementById('topPlay').onclick = () => window.PopReportPlayer?.tocarLista(chaves(), false);
     document.getElementById('topShuffle').onclick = () => window.PopReportPlayer?.tocarLista(chaves(), true);
-  } catch { status.textContent = 'Não foi possível carregar o ranking agora.'; }
+    topCarregadoEm = Date.now();
+    const hora = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+    status.textContent = (faixas.scope === 'local' ? 'Ranking da sua região' : 'Ranking mundial') + ` · atualizado às ${hora}`;
+  } catch { if (!topCarregadoEm) status.textContent = 'Não foi possível carregar o ranking agora.'; }
 }
+setInterval(() => { if (document.visibilityState === 'visible') carregarTop(); }, 15 * 60 * 1000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && Date.now() - topCarregadoEm > 15 * 60 * 1000) carregarTop(); });
 
 // Menu no estilo /frt: fica transparente no topo, ganha fundo ao rolar e mostra o progresso da página.
 function ligarMenu() {
@@ -270,6 +278,7 @@ function ligarMenu() {
     pedido = false;
     const max = document.documentElement.scrollHeight - innerHeight;
     cab.classList.toggle('on', scrollY > 30);
+    document.documentElement.style.setProperty('--hdr-h', cab.offsetHeight + 'px');
     barra.style.setProperty('--p', max > 0 ? (scrollY / max).toFixed(4) : 0);
   };
   addEventListener('scroll', () => { if (!pedido) { pedido = true; requestAnimationFrame(atualizar); } }, { passive: true });
