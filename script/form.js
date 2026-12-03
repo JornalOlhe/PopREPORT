@@ -12,8 +12,6 @@
   const B = { view: null, playlists: [], activeId: null, artist: null, albums: [], album: null, tracks: [], keys: new Set(), adding: new Set(), queue: false, playing: -1 };
   const versions = { search: 0, albums: 0, album: 0 };
   const artistsById = new Map();
-  const audio = new Audio();
-  audio.preload = 'none';
 
   const active = () => B.playlists.find(p => String(p.id) === String(B.activeId));
   const reveal = el => { el.hidden = false; el.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }); };
@@ -26,7 +24,9 @@
     if (order.indexOf(B.view) < 0 || order.indexOf(B.view) > order.indexOf(reached())) B.view = reached();
     document.querySelectorAll('#builderSteps li').forEach(li => {
       const index = order.indexOf(li.dataset.step);
+      li.tabIndex = index <= order.indexOf(reached()) ? 0 : -1; li.setAttribute('role', 'button');
       li.classList.toggle('is-current', li.dataset.step === B.view);
+      li.classList.toggle('is-open', index <= order.indexOf(reached()));
       li.classList.toggle('is-done', index < order.indexOf(B.view));
       if (li.dataset.step === B.view) li.setAttribute('aria-current', 'step'); else li.removeAttribute('aria-current');
     });
@@ -39,7 +39,7 @@
   // ---------- 1 · Playlist ----------
   function renderPicker() {
     const picker = $('#playlistPicker');
-    picker.hidden = !B.playlists.length;
+    $('#plBar').hidden = !B.playlists.length;
     picker.innerHTML = B.playlists.map((p, i) => `<button type="button" class="chip" role="radio" aria-checked="${String(p.id) === String(B.activeId)}" data-playlist="${i}">${esc(p.name)} <span>${(p.trackKeys || []).length}</span></button>`).join('');
     $('#activePlaylistName').textContent = active()?.name || '';
     B.keys = new Set(active()?.trackKeys || []);
@@ -66,9 +66,16 @@
     B.activeId = B.playlists[Number(chip.dataset.playlist)].id;
     renderPicker();
     renderTracks();
-    go('artist');
-    $('#artistQuery').focus({ preventScroll: true });
+    go(reached());
+    toast(`Adicionando em “${active().name}”`, 'ok');
   });
+  $('#plNew').addEventListener('click', () => { go('playlist'); reveal($('#stepPlaylist')); $('#newPlaylistName').focus({ preventScroll: true }); });
+  // Etapas clicáveis: dá para voltar a qualquer etapa já alcançada.
+  $('#builderSteps').addEventListener('click', e => {
+    const li = e.target.closest('li[data-step]');
+    if (li && order.indexOf(li.dataset.step) <= order.indexOf(reached())) { go(li.dataset.step); reveal($('#' + ({ playlist: 'stepPlaylist', artist: 'stepArtist', album: 'stepAlbums', tracks: 'stepTracks' })[li.dataset.step])); }
+  });
+  $('#builderSteps').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.target.click(); } });
   $('#backToPlaylist').addEventListener('click', () => { stopAudio(); go('playlist'); });
   $('#newPlaylistForm').addEventListener('submit', async e => {
     e.preventDefault();
@@ -156,37 +163,14 @@
   });
 
   // ---------- 4 · Faixas (prévia + botão +) ----------
-  function stopAudio() { audio.pause(); audio.removeAttribute('src'); B.playing = -1; B.queue = false; markPlaying(); }
-  function markPlaying() {
-    document.querySelectorAll('#trackList .track').forEach((el, i) => {
-      const on = i === B.playing;
-      el.classList.toggle('is-playing', on);
-      const btn = el.querySelector('[data-preview]');
-      if (btn) { btn.innerHTML = on ? pauseIcon : playIcon; btn.setAttribute('aria-label', `${on ? 'Pausar' : 'Ouvir prévia de'} ${B.tracks[i].name}`); }
-    });
-    const albumBtn = $('#playAlbum');
-    if (albumBtn) albumBtn.textContent = B.queue && B.playing >= 0 ? 'Pausar prévia do álbum' : 'Ouvir prévia do álbum';
-  }
-  function playIndex(i, queue = false) {
-    const track = B.tracks[i];
-    if (!track?.previewUrl) { say($('#tracksStatus'), `Prévia indisponível para “${track?.name || 'esta faixa'}”. Você ainda pode adicioná-la com o +.`); return false; }
-    if (B.playing === i && !audio.paused) { audio.pause(); B.playing = -1; B.queue = false; markPlaying(); return true; }
-    B.playing = i; B.queue = queue;
-    audio.src = safeUrl(track.previewUrl);
-    audio.play().catch(() => { say($('#tracksStatus'), 'Não foi possível tocar a prévia agora.', 'error'); B.playing = -1; markPlaying(); });
-    markPlaying();
-    return true;
-  }
-  audio.addEventListener('ended', () => {
-    const next = B.queue ? B.tracks.findIndex((t, i) => i > B.playing && t.previewUrl) : -1;
-    if (next >= 0) playIndex(next, true); else { B.playing = -1; B.queue = false; markPlaying(); }
-  });
-  audio.addEventListener('error', () => { if (B.playing >= 0) { say($('#tracksStatus'), 'A prévia desta faixa não pôde ser carregada.', 'error'); B.playing = -1; B.queue = false; markPlaying(); } });
+  function stopAudio() {} // o player fixo (player.js) continua tocando ao navegar
 
+  const trackItem = t => ({ kind: 'track', id: String(t.id), source: t.source, name: t.name, artist: B.artist?.name || '', artistId: String(B.artist?.id || ''), album: B.album?.name || '', albumId: String(B.album?.id || ''), image: B.album?.image || '', duration: t.duration, previewUrl: t.previewUrl || '', spotifyUrl: t.spotifyUrl || '' });
+  const previewButton = t => (t.previewUrl || t.spotifyUrl) ? play(trackItem(t)) : `<button type="button" class="play" disabled aria-label="Sem prévia">${playIcon}</button>`;
   const keyOf = t => `${t.source}:${t.id}`;
   function trackRow(t, i) {
     const added = B.keys.has(keyOf(t));
-    return `<article class="track"><span class="number">${t.trackNumber || i + 1}</span><div class="track-info"><strong>${esc(t.name)}</strong><small>${esc([fmt(t.duration), t.explicit ? 'Explícita' : '', t.previewUrl ? '' : 'Sem prévia'].filter(Boolean).join(' · '))}</small></div><button type="button" class="play" data-preview="${i}" aria-label="Ouvir prévia de ${esc(t.name)}" ${t.previewUrl ? '' : 'disabled'}>${playIcon}</button><button type="button" class="add-btn${added ? ' is-added' : ''}" data-add="${i}" aria-label="${added ? `${esc(t.name)} já está em ${esc(active()?.name || 'a playlist')}` : `Adicionar ${esc(t.name)} a ${esc(active()?.name || 'a playlist')}`}" ${added ? 'disabled' : ''}>${added ? checkIcon : plusIcon}</button></article>`;
+    return `<article class="track"><span class="number">${t.trackNumber || i + 1}</span><div class="track-info"><strong>${esc(t.name)}</strong><small>${esc([fmt(t.duration), t.explicit ? 'Explícita' : '', t.previewUrl ? '' : 'Sem prévia'].filter(Boolean).join(' · '))}</small></div>${previewButton(t)}<button type="button" class="add-btn${added ? ' is-added' : ''}" data-add="${i}" aria-label="${added ? `${esc(t.name)} já está em ${esc(active()?.name || 'a playlist')}` : `Adicionar ${esc(t.name)} a ${esc(active()?.name || 'a playlist')}`}" ${added ? 'disabled' : ''}>${added ? checkIcon : plusIcon}</button></article>`;
   }
   function renderTracks() {
     if (!B.album) return;
@@ -195,7 +179,7 @@
     const pending = B.tracks.filter(t => !B.keys.has(keyOf(t))).length;
     $('#addAllTracks').disabled = !pending;
     $('#addAllTracks').textContent = pending ? `Adicionar todas (${pending})` : 'Todas já adicionadas';
-    markPlaying();
+    
   }
   async function chooseAlbum(album) {
     stopAudio();
@@ -216,7 +200,7 @@
       const albumBtn = $('#playAlbum');
       albumBtn.disabled = !playable && !B.album.spotifyUrl;
       albumBtn.onclick = async () => {
-        if (playable) { if (B.queue && B.playing >= 0) { audio.pause(); B.playing = -1; B.queue = false; markPlaying(); } else playIndex(B.tracks.findIndex(t => t.previewUrl), true); return; }
+        if (playable) { document.querySelector('#trackList [data-play]')?.click(); return; }
         try {
           const embed = await PopReportAPI.request('/api/embed?url=' + encodeURIComponent(B.album.spotifyUrl));
           $('#albumEmbed').innerHTML = `<iframe title="Prévia do álbum no Spotify" src="${esc(embed.url)}" height="152" allow="autoplay; encrypted-media" loading="lazy"></iframe>`;
@@ -225,6 +209,8 @@
       say($('#tracksStatus'), `${B.tracks.length} faixas · + adiciona a “${active()?.name || ''}”`);
     } catch (error) { if (version === versions.album) { $('#trackList').replaceChildren(); say($('#tracksStatus'), error.message, 'error'); } }
   }
+  $('#otherAlbum').addEventListener('click', () => $('#backToAlbums').click());
+  $('#otherArtist').addEventListener('click', () => $('#changeArtist').click());
   $('#backToAlbums').addEventListener('click', () => { stopAudio(); B.album = null; B.tracks = []; go('album'); reveal($('#stepAlbums')); });
 
   function payload(t, i) {
@@ -249,6 +235,7 @@
       if (fresh) { fresh.className = 'add-btn is-added just-added'; fresh.innerHTML = checkIcon; fresh.disabled = true; fresh.setAttribute('aria-label', `${t.name} já está em ${playlist.name}`); }
       renderPicker();
       say($('#tracksStatus'), `“${t.name}” adicionada a “${playlist.name}”.`, 'success');
+      toast(`Adicionada a “${playlist.name}”`, 'ok');
       const pending = B.tracks.filter(x => !B.keys.has(keyOf(x))).length;
       $('#addAllTracks').disabled = !pending;
       $('#addAllTracks').textContent = pending ? `Adicionar todas (${pending})` : 'Todas já adicionadas';
@@ -260,8 +247,6 @@
     } finally { B.adding.delete(i); }
   }
   $('#trackList').addEventListener('click', e => {
-    const preview = e.target.closest('[data-preview]');
-    if (preview) return void playIndex(Number(preview.dataset.preview));
     const add = e.target.closest('[data-add]');
     if (add) addTrack(Number(add.dataset.add));
   });
@@ -280,7 +265,9 @@
 
   window.PopReportBuilder = {
     async open() {
-      try { await refresh(); say($('#newPlaylistMessage'), B.playlists.length ? '' : 'Crie sua primeira playlist para liberar a busca de artistas.'); }
+      const alvo = window.PopReportPending; window.PopReportPending = null;
+      try { await refresh(); if (alvo != null && B.playlists.some(p => String(p.id) === String(alvo))) { B.activeId = alvo; B.artist = null; B.album = null; B.albums = []; B.tracks = []; renderPicker(); go('artist'); }
+        say($('#newPlaylistMessage'), B.playlists.length ? '' : 'Crie sua primeira playlist para liberar a busca de artistas.'); }
       catch (error) { say($('#newPlaylistMessage'), error.message, 'error'); }
       renderTracks();
     },
