@@ -65,6 +65,14 @@
       saveCollection(data);
       pruneSongs(data);
     },
+    async updatePlaylist(playlistId, name, description) {
+      const data = collectionData();
+      const playlist = data.playlists.find(p => String(p.id) === String(playlistId));
+      if (!playlist) throw new Error('Escolha uma playlist da sua coleção.');
+      if (data.playlists.some(p => p !== playlist && p.name.toLocaleLowerCase() === name.toLocaleLowerCase())) throw new Error('Você já tem uma playlist com esse nome.');
+      playlist.name = name; playlist.description = description;
+      saveCollection(data);
+    },
     async deletePlaylist(playlistId) {
       const data = collectionData();
       data.playlists = data.playlists.filter(p => String(p.id) !== String(playlistId));
@@ -92,7 +100,8 @@
     catalog: () => root.PopReportCloud.catalog(),
     add: (playlistId, track) => root.PopReportCloud.addTrack(playlistId, track),
     removeTrack: (playlistId, trackId) => root.PopReportCloud.removeTrack(playlistId, trackId),
-    deletePlaylist: playlistId => root.PopReportCloud.deletePlaylist(playlistId)
+    deletePlaylist: playlistId => root.PopReportCloud.deletePlaylist(playlistId),
+    updatePlaylist: (playlistId, name, description) => root.PopReportCloud.updatePlaylist(playlistId, name, description)
   };
   let storePromise;
   function store() {
@@ -140,6 +149,12 @@
         try { input = JSON.parse(options.body); } catch { throw new Error('Dados inválidos.'); }
         if (input?.action === 'removeTrack') { await db.removeTrack(input.playlistId, input.trackId); return db.collection(); }
         if (input?.action === 'deletePlaylist') { await db.deletePlaylist(input.playlistId); return db.collection(); }
+        if (input?.action === 'updatePlaylist') {
+          const name = String(input.name || '').trim(), description = String(input.description || '').trim();
+          if (!name || name.length > 120) throw new Error('Use um nome de 1 a 120 caracteres.');
+          if (description.length > 300) throw new Error('Use até 300 caracteres na descrição.');
+          await db.updatePlaylist(input.playlistId, name, description); return db.collection();
+        }
         const name = String(input?.name || '').trim();
         if (!name || name.length > (input?.action === 'profile' ? 100 : 120)) throw new Error('Preencha um nome dentro do limite permitido.');
         if (input.action === 'profile') await db.profile(name);

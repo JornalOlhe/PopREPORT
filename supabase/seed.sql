@@ -1,14 +1,5 @@
--- Carga inicial migrada do MySQL (database/popreport.sql) para o Supabase.
--- Artistas e álbuns do catálogo inicial usam source 'seed' (sem id externo); as músicas usam os ids reais do Spotify.
-alter table public.artists drop constraint artists_source_check, add constraint artists_source_check check (source in ('deezer','spotify','seed'));
-alter table public.albums drop constraint albums_source_check, add constraint albums_source_check check (source in ('deezer','spotify','seed'));
-create table if not exists public.genres (id bigint generated always as identity primary key, name text not null unique check (char_length(name) between 1 and 80));
-create table if not exists public.artist_genres (artist_id bigint not null references public.artists(id) on delete cascade, genre_id bigint not null references public.genres(id) on delete cascade, primary key (artist_id, genre_id));
-create index if not exists artist_genres_genre_idx on public.artist_genres (genre_id);
-alter table public.genres enable row level security;
-alter table public.artist_genres enable row level security;
-create policy catalog_read_genres on public.genres for select to authenticated using (true);
-create policy catalog_read_artist_genres on public.artist_genres for select to authenticated using (true);
+-- Carga inicial migrada do MySQL (database/popreport.sql) para o Supabase. Rode depois de schema.sql.
+-- Só dados: artistas e álbuns do catálogo inicial usam source 'seed' e ficam sem dono (somente leitura).
 
 insert into public.genres (name) values ('Pop'), ('Pop alternativo'), ('Indie pop'), ('Rock alternativo'), ('Reggaeton'), ('Trap latino'), ('Jazz pop'), ('Soul'), ('R&B'), ('Funk') on conflict (name) do nothing;
 insert into public.artists (source, external_id, name) values

@@ -30,6 +30,8 @@ async function loadLibrary() {
       const playlist=collection.playlists.find(p=>String(p.id)===sel);
       $('#playlistBack').hidden=!playlist;
       $('#playlistDelete').hidden=!playlist;
+      $('#playlistEdit').hidden=!playlist;
+      $('#playlistEditForm').hidden=true;
       $('#playlistActions').hidden=!playlist;
       if(!playlist){
         $('#collectionTitle').textContent='Suas playlists';
@@ -71,6 +73,24 @@ async function loadLibrary() {
     $('#plShuffle').onclick=()=>window.PopReportPlayer?.tocarLista(plKeys(),true);
     $('#plAddMore').onclick=()=>{window.PopReportPending=sel;};
     $('#playlistBack').onclick=()=>open('');
+    // Editar nome e descrição (UPDATE no banco ou no navegador).
+    $('#playlistEdit').onclick=()=>{
+      const playlist=collection.playlists.find(p=>String(p.id)===sel);if(!playlist)return;
+      const form=$('#playlistEditForm');
+      $('#plEditName').value=playlist.name;$('#plEditDesc').value=playlist.description||'';$('#plEditMsg').textContent='';$('#plEditMsg').className='form-message';
+      form.hidden=false;$('#plEditName').focus();
+    };
+    $('#plEditCancel').onclick=()=>{$('#playlistEditForm').hidden=true;};
+    $('#plEditName').oninput=()=>{$('#plEditMsg').textContent='';};
+    $('#playlistEditForm').onsubmit=async e=>{
+      e.preventDefault();
+      const name=$('#plEditName').value.trim(),description=$('#plEditDesc').value.trim(),msg=$('#plEditMsg'),button=e.currentTarget.querySelector('.primary');
+      if(!name){msg.className='form-message error';msg.textContent='Dê um nome para a playlist.';$('#plEditName').focus();return;}
+      button.disabled=true;msg.className='form-message';msg.textContent='Salvando…';
+      try{await collectionPost({action:'updatePlaylist',playlistId:sel,name,description});await loadLibrary();}
+      catch(err){msg.className='form-message error';msg.textContent=err.message;}
+      finally{button.disabled=false;}
+    };
     render();
   }catch(e){if(version===collectionVersion)status(e.message,true);}
 }

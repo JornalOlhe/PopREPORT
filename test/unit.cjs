@@ -172,5 +172,67 @@ function trackPayload(album, track, source = 'deezer') {
   await assert.rejects(PopReportCloud.signIn('a@x.com', 'errada123'), /incorretos/);
   assert.equal(await api.storage(), 'local');
   console.log('PASS: cadastro (nome/e-mail únicos) e login; sem login o app usa o navegador');
+
+  // ---- Editar playlist no navegador (UPDATE local) ----
+  globalThis.fetch = fakeFetch([]);
+  api = freshApp({ cloud: false });
+  await post(api, '/api/collection', { action: 'playlist', name: 'Treino', description: '' });
+  await post(api, '/api/collection', { action: 'playlist', name: 'Estudo', description: '' });
+  let col = await api.request('/api/collection');
+  const treino = col.playlists.find(p => p.name === 'Treino');
+  col = await post(api, '/api/collection', { action: 'updatePlaylist', playlistId: treino.id, name: 'Treino pesado', description: 'Para correr' });
+  assert.equal(col.playlists.find(p => p.id === treino.id).name, 'Treino pesado');
+  assert.equal(col.playlists.find(p => p.id === treino.id).description, 'Para correr');
+  await assert.rejects(post(api, '/api/collection', { action: 'updatePlaylist', playlistId: treino.id, name: 'estudo', description: '' }), /já tem uma playlist/);
+  await assert.rejects(post(api, '/api/collection', { action: 'updatePlaylist', playlistId: treino.id, name: '  ', description: '' }), /1 a 120/);
+  console.log('PASS: editar nome e descrição da playlist (sem nome repetido nem vazio)');
+
+  // ---- CRUD do catálogo no Supabase (simulado): artistas, álbuns, músicas, gêneros ----
+  const jwt = 'x.' + Buffer.from(JSON.stringify({ sub: 'user-a' })).toString('base64url') + '.y';
+  const reqs = [];
+  const tables = { artists: [{ id: 1, name: 'Laufey', owner_id: null }], albums: [], tracks: [], genres: [{ id: 3, name: 'Pop', owner_id: null }], artist_genres: [], playlists: [{ id: 7, name: 'Treino', owner_id: 'user-a' }] };
+  let next = 100;
+  globalThis.fetch = fakeFetch([
+    [(u, i) => u.pathname === '/auth/v1/token', () => ({ status: 200, body: { access_token: jwt, refresh_token: 'r', expires_in: 3600 } })],
+    [(u) => u.pathname.startsWith('/rest/v1/'), (u, i) => {
+      const t = u.pathname.slice(9), method = i.method || 'GET', body = i.body ? JSON.parse(i.body) : null;
+      reqs.push({ t, method, query: u.search, body, prefer: i.headers?.Prefer });
+      const idEq = u.searchParams.get('id')?.replace('eq.', '');
+      const mine = r => r.owner_id === 'user-a';
+      if (method === 'GET') return { status: 200, body: tables[t] };
+      if (method === 'POST') { for (const b of [].concat(body)) tables[t].push({ id: next++, owner_id: 'user-a', ...b }); return { status: 201, body: [tables[t].at(-1)] }; }
+      if (method === 'PATCH') { const r = tables[t].filter(x => String(x.id) === idEq && mine(x)); r.forEach(x => Object.assign(x, body)); return { status: 200, body: r }; }
+      if (method === 'DELETE') {
+        if (t === 'artist_genres') { tables[t] = tables[t].filter(x => String(x.artist_id) !== u.searchParams.get('artist_id').replace('eq.', '')); return { status: 204 }; }
+        const r = tables[t].filter(x => String(x.id) === idEq && mine(x)); tables[t] = tables[t].filter(x => !r.includes(x)); return { status: 200, body: r };
+      }
+      return { status: 405, body: {} };
+    }]
+  ]);
+  api = freshApp({ cloud: true });
+  await PopReportCloud.signIn('a@x.com', 'senha1234');
+  assert.equal(PopReportCloud.userId(), 'user-a', 'id do usuário vem do token');
+  const art = await PopReportCloud.catalogSave('artists', null, { name: 'Pikachu Band', image_url: null, genres: ['ignorado'] });
+  assert.equal(art.name, 'Pikachu Band');
+  assert.deepEqual(Object.keys(reqs.at(-1).body), ['name', 'image_url'], 'só envia colunas da tabela');
+  await PopReportCloud.setArtistGenres(art.id, ['3', '3']);
+  assert.deepEqual(tables.artist_genres.map(g => g.genre_id), [3], 'gênero ligado uma vez (N:N)');
+  const alb = await PopReportCloud.catalogSave('albums', null, { title: 'Choque', artist_id: art.id, release_date: '2026', image_url: null });
+  const trk = await PopReportCloud.catalogSave('tracks', null, { title: 'Pika Pika', album_id: alb.id, track_number: 1, duration_ms: 180000, explicit: false });
+  assert.equal(trk.album_id, alb.id);
+  await PopReportCloud.catalogSave('genres', null, { name: 'Anime' });
+  assert.ok((await PopReportCloud.catalogList('artists')).some(a => a.name === 'Pikachu Band'), 'SELECT mostra o cadastro');
+  assert.match(reqs.at(-1).query, /select=id,name,image_url,owner_id/);
+  const editado = await PopReportCloud.catalogSave('artists', art.id, { name: 'Pikachu Band (editado)' });
+  assert.equal(editado.name, 'Pikachu Band (editado)');
+  assert.equal(reqs.at(-1).method, 'PATCH');
+  await assert.rejects(PopReportCloud.catalogSave('artists', 1, { name: 'hack' }), /só pode alterar/, 'não edita o que não é seu');
+  await assert.rejects(PopReportCloud.catalogDelete('genres', 3), /só pode apagar/, 'não apaga o que não é seu');
+  await PopReportCloud.catalogDelete('tracks', trk.id);
+  assert.equal(tables.tracks.length, 0);
+  await assert.rejects(PopReportCloud.catalogList('usuarios'), /inválido/);
+  await PopReportCloud.updatePlaylist(7, 'Treino pesado', '');
+  assert.equal(tables.playlists[0].name, 'Treino pesado');
+  console.log('PASS: CRUD do catálogo (cadastrar, ver, editar, apagar) e editar playlist no Supabase');
   console.log('Todos os testes unitários passaram.');
 })().catch(error => { console.error(error); process.exitCode = 1; });

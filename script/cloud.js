@@ -76,6 +76,7 @@
   function friendly(data) {
     const text = `${data?.message || ''} ${data?.hint || ''}`;
     if (data?.code === '23505') return /profiles_display_name/.test(text + (data?.details || '')) ? 'Este nome de usuário já está em uso.' : /playlists/.test(text) ? 'Você já tem uma playlist com esse nome.' : 'Já existe um registro igual.';
+    if (data?.code === '23505' && /genres/.test(text + (data?.details || ''))) return 'Já existe um gênero com esse nome.';
     if (data?.code === '23503') return 'Este registro está em uso por outro e não pode ser removido.';
     if (data?.code === '23514') return 'Algum campo tem valor inválido (links precisam começar com https://).';
     if (/playlist_full/.test(text)) return 'Esta playlist atingiu o limite de 500 músicas.';
@@ -147,6 +148,53 @@
   const removeTrack = (playlistId, trackId) => rest(`playlist_tracks?playlist_id=eq.${Number(playlistId)}&track_id=eq.${Number(trackId)}`, { method: 'DELETE', prefer: 'return=minimal' });
   const deletePlaylist = playlistId => rest(`playlists?id=eq.${Number(playlistId)}`, { method: 'DELETE', prefer: 'return=minimal' });
 
+  // Editar nome e descrição da playlist (UPDATE; RLS garante que é do próprio usuário).
+  const updatePlaylist = (playlistId, name, description) => rest(`playlists?id=eq.${Number(playlistId)}`, { method: 'PATCH', prefer: 'return=minimal', body: { name, description: description || null } });
+
+  // ---------- CRUD do catálogo: artistas, álbuns, músicas e gêneros ----------
+  // Leitura de tudo (catálogo público para quem está logado); escrita só nas linhas com owner_id = usuário.
+  const CATALOG = {
+    artists: { select: 'id,name,image_url,owner_id,created_at,artist_genres(genre_id,genres(name))', order: 'name.asc', fields: ['name', 'image_url'] },
+    albums: { select: 'id,title,release_date,image_url,owner_id,artist_id,artists(name)', order: 'title.asc', fields: ['title', 'artist_id', 'release_date', 'image_url'] },
+    tracks: { select: 'id,title,duration_ms,track_number,explicit,owner_id,album_id,albums(title,artists(name))', order: 'title.asc', fields: ['title', 'album_id', 'track_number', 'duration_ms', 'explicit'] },
+    genres: { select: 'id,name,owner_id', order: 'name.asc', fields: ['name'] }
+  };
+  const kindOf = kind => { if (!CATALOG[kind]) throw new Error('Tipo de cadastro inválido.'); return CATALOG[kind]; };
+  // id do usuário logado, lido do token (JWT) da sessão.
+  function userId() {
+    try {
+      const part = String(session?.access_token || '').split('.')[1];
+      const json = atob(part.replace(/-/g, '+').replace(/_/g, '/'));
+      return JSON.parse(json).sub || '';
+    } catch { return ''; }
+  }
+  async function catalogList(kind) {
+    const k = kindOf(kind);
+    await ensureSession();
+    return (await rest(`${kind}?select=${k.select}&order=${k.order}&limit=500`)) || [];
+  }
+  async function catalogSave(kind, id, data) {
+    const k = kindOf(kind), body = {};
+    for (const f of k.fields) if (data[f] !== undefined) body[f] = data[f];
+    const rows = id
+      ? await rest(`${kind}?id=eq.${Number(id)}`, { method: 'PATCH', prefer: 'return=representation', body })
+      : await rest(kind, { method: 'POST', prefer: 'return=representation', body });
+    if (!rows?.length) throw new Error('Você só pode alterar o que você cadastrou.');
+    return rows[0];
+  }
+  async function catalogDelete(kind, id) {
+    kindOf(kind);
+    const rows = await rest(`${kind}?id=eq.${Number(id)}`, { method: 'DELETE', prefer: 'return=representation' });
+    if (!rows?.length) throw new Error('Você só pode apagar o que você cadastrou.');
+  }
+  // Troca os gêneros de um artista (tabela N:N artist_genres).
+  async function setArtistGenres(artistId, genreIds) {
+    const id = Number(artistId);
+    await rest(`artist_genres?artist_id=eq.${id}`, { method: 'DELETE', prefer: 'return=minimal' });
+    const list = [...new Set(genreIds.map(Number))].filter(Number.isInteger);
+    if (list.length) await rest('artist_genres', { method: 'POST', prefer: 'return=minimal', body: list.map(g => ({ artist_id: id, genre_id: g })) });
+  }
+
   // true quando há configuração pública e o usuário entrou com e-mail e senha.
   function ready() {
     readyPromise ||= (async () => {
@@ -155,5 +203,5 @@
     })();
     return readyPromise;
   }
-  root.PopReportCloud = { ready, signUp, signIn, signOut, collection, songs, catalog, saveProfile, createPlaylist, addTrack, removeTrack, deletePlaylist };
+  root.PopReportCloud = { ready, signUp, signIn, signOut, collection, songs, catalog, saveProfile, createPlaylist, updatePlaylist, addTrack, removeTrack, deletePlaylist, userId, catalogList, catalogSave, catalogDelete, setArtistGenres };
 })(globalThis);

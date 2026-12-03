@@ -4,7 +4,7 @@ let profileVersion = 0;
 // Biografia: mostra só o primeiro parágrafo; o resto fica atrás de "Ler mais".
 function bioHtml(data) {
   const text = String(data.bio?.text || '').trim();
-  if (!text) return `<h2>Sobre ${esc(data.name)}</h2><p class="hint">Biografia indisponível.</p>`;
+  if (!text) return ''; // sem biografia confiável na Wikipédia: a seção não aparece
   const [first, ...rest] = text.split(/\n+/).filter(Boolean);
   const more = rest.join('\n');
   const link = data.bio.url ? `<a class="source" href="${esc(safeUrl(data.bio.url))}" target="_blank" rel="noopener">${esc(data.bio.source)} · Artigo original</a>` : '';

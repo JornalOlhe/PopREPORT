@@ -42,13 +42,32 @@ Teste feito em 1366 px (computador) e 390 px (celular) nas 5 telas: início, bus
 19. "Alterar meu nome" com rótulo técnico e ícone +, em vez do triângulo padrão do navegador.
 20. Login novo: painel dividido, abas, campos com linha animada, mostrar senha, medidor de força e erros por campo.
 
-## Sugestões de melhoria (não feitas)
+## Segunda rodada: o que faltava (implementado e testado)
 
-1. **Editar playlist** (nome e descrição): falta o "U" do CRUD.
-2. **CRUD de artistas, álbuns e gêneros** pela interface, se a disciplina exigir CRUD de todas as entidades.
-3. **`supabase/schema.sql` não roda num banco vazio**: ele altera `genres`, que só é criada no `seed.sql`. Juntar os dois arquivos ou mudar a ordem.
-4. **Biografia "indisponível"** aparece sem explicação. Melhor esconder a seção quando a Wikipédia não tiver o artista.
-5. **Lateral "Mais ouvidas" estreita** no computador: aumentar para cerca de 400 px ou mover para baixo da discografia.
+21. **Editar playlist** (nome e descrição), o "U" que faltava no CRUD de playlists. Funciona no navegador e no Supabase, recusa nome vazio ou repetido e continua salvo depois de recarregar.
+22. **Nova tela Catálogo**, com CRUD completo de **artistas, álbuns, músicas e gêneros**: cadastrar, ver (com JOIN: álbum mostra o artista, música mostra álbum e artista), editar e apagar.
+   - Cada usuário só edita e apaga o que cadastrou; o resto aparece como "Catálogo", sem botões. O banco (RLS) garante isso, não só a tela.
+   - Gêneros do artista pela tabela N:N `artist_genres`.
+   - Validação: campos obrigatórios, links `https://`, data AAAA ou AAAA-MM-DD, duração min:seg, faixa de 0 a 999 e gênero repetido.
+   - Filtro por texto e opção "Só os meus".
+   - Sem login, a tela pede para entrar.
+23. **`supabase/schema.sql` reescrito** a partir das migrações reais do projeto. Agora roda num banco vazio, na ordem `schema.sql` → `seed.sql` → `le6_joins.sql`. O `seed.sql` ficou só com dados: antes ele também alterava regras e removia a origem "manual", o que quebraria o CRUD.
+24. **Biografia**: quando a Wikipédia não tem o artista, a seção não aparece (antes mostrava "Biografia indisponível").
+25. **Lateral "Mais ouvidas"** mais larga (400 px).
+26. **Menu do celular** numa linha só (Descobrir, Playlists, Catálogo e Entrar).
+
+### Como foi testado
+- **Banco:** Postgres 16 vazio, simulando o Supabase (papéis `anon` e `authenticated` e `auth.uid()`), com dois usuários.
+  - A cadastra, edita e apaga os próprios artistas, álbuns, músicas, gêneros e playlists.
+  - B **não** edita nem apaga o que é de A, não cria registro com o dono falso de A e não vê as playlists de A.
+  - Apagar um artista apaga os álbuns e as músicas dele (cascata).
+  - As views com JOIN funcionam.
+- **Testes automáticos (`npm run test:unit`):** 7 testes, incluindo o CRUD do catálogo e editar playlist.
+- **Navegador (computador e celular):** 17 verificações na tela Catálogo, editar playlist, o fluxo completo de playlist e as 10 telas, sem rolagem lateral, sem erros e só com as fontes Syne e DM Sans.
+
+## Sugestões de melhoria (ainda não feitas)
+
+1. Editar playlist, CRUD do catálogo, `schema.sql`, biografia e lateral: **feitos na segunda rodada** (itens 21 a 25).
 6. **Hero do celular com muito espaço vazio** acima do título (o disco 3D fica atrás do texto).
 7. **Texto do "Sobre" muito apagado** até rolar a página (efeito de acender). Em telas grandes ele demora a ficar legível.
 8. **Cartões de clima** usam cores próprias, fora da paleta do site; poderiam seguir o gradiente roxo e rosa.

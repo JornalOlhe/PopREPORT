@@ -56,6 +56,7 @@ Em **Playlists** dá para abrir cada playlist, remover músicas e apagar a playl
 - script/ui.js: auxiliares compartilhados (seletores, escape de HTML, cartões e linhas de música).
 - script/player.js, search.js, artist.js, library.js: player de prévias, busca, perfil do artista e playlists.
 - script/form.js: fluxo playlist → artista → álbum → faixas (uma etapa por vez).
+- script/catalog.js: tela Catálogo, CRUD de artistas, álbuns, músicas e gêneros.
 - script/app.js: roteador (histórico do navegador e troca de telas); carregado por último.
 - scripts/check.cjs: confere a sintaxe de todos os .js do projeto (`npm run check`).
 - script/api.js: camada de dados da publicação: Supabase quando há login, com reserva no navegador.
@@ -67,9 +68,13 @@ Em **Playlists** dá para abrir cada playlist, remover músicas e apagar a playl
 - supabase/: schema.sql (tabelas, RLS e RPC) e seed.sql (catálogo inicial migrado do antigo MySQL).
 - test/unit.cjs: testes sem rede nem banco (`npm run test:unit`), também executados no CI.
 
+## Catálogo (CRUD)
+
+Na tela **Catálogo** (menu 03), quem está logado cadastra, vê, edita e apaga **artistas, álbuns, músicas e gêneros**. Todo mundo vê o catálogo inteiro; cada pessoa só edita e apaga o que cadastrou (RLS no Supabase). As listas usam JOIN: o álbum mostra o artista, e a música mostra o álbum e o artista. Em **Playlists**, dá para criar, ver, **editar** (nome e descrição) e apagar playlists, e tirar músicas delas.
+
 ## Banco
 
-O banco é somente o Supabase (Postgres). O antigo MySQL foi removido; seus dados iniciais (12 artistas, 12 álbuns, 12 músicas, 10 gêneros) foram migrados e continuam no histórico do Git.
+O banco é somente o Supabase (Postgres). Para recriar do zero, rode no SQL Editor, nesta ordem: `supabase/schema.sql` (tabelas, RLS, funções), `supabase/seed.sql` (dados iniciais) e `supabase/le6_joins.sql` (views com JOIN). O antigo MySQL foi removido; seus dados iniciais (12 artistas, 12 álbuns, 12 músicas, 10 gêneros) foram migrados e continuam no histórico do Git.
 
 ## Verificação
 
