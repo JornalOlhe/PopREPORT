@@ -40,6 +40,12 @@ for (const file of files) {
 }
 
 copyImageTree(path.join(root, 'Imagens'), path.join(output, 'Imagens'));
+// Fontes locais (.woff2): o CSP do site só aceita arquivos do próprio domínio.
+const fontsDir = path.join(root, 'fonts');
+if (fs.existsSync(fontsDir)) {
+  fs.mkdirSync(path.join(output, 'fonts'), { recursive: true });
+  for (const name of fs.readdirSync(fontsDir).filter(n => n.endsWith('.woff2'))) fs.copyFileSync(path.join(fontsDir, name), path.join(output, 'fonts', name));
+}
 fs.mkdirSync(path.join(output, 'script'), { recursive: true });
 fs.writeFileSync(path.join(output, 'script/runtime-config.js'), `window.POPREPORT_MODE = 'static';\nwindow.POPREPORT_SUPABASE = ${JSON.stringify({ url: supabase.url, key: supabase.publishableKey })};\n`);
 fs.writeFileSync(path.join(output, '.nojekyll'), '');
