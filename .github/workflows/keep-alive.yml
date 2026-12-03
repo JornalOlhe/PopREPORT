@@ -1,0 +1,29 @@
+name: Manter o Supabase ativo
+
+# O plano gratuito do Supabase pausa o projeto após cerca de 7 dias sem uso.
+# Este fluxo faz uma consulta leve ao banco a cada 3 dias para evitar a pausa.
+on:
+  schedule:
+    - cron: '17 9 */3 * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Consulta leve ao banco (função pública username_available)
+        run: |
+          URL=$(node -p "require('./supabase.public.json').url")
+          KEY=$(node -p "require('./supabase.public.json').publishableKey")
+          curl --fail --silent --show-error --max-time 30 \
+            -X POST "$URL/rest/v1/rpc/username_available" \
+            -H "apikey: $KEY" -H "Content-Type: application/json" \
+            -d '{"p_name":"keep-alive"}'
+          echo
