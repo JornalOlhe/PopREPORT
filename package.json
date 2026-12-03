@@ -8,9 +8,14 @@
     "preview:pages": "node scripts/preview-pages.cjs",
     "test": "node test/unit.cjs",
     "test:unit": "node test/unit.cjs",
-    "check": "node scripts/check.cjs"
+    "check": "node scripts/check.cjs",
+    "build:scene": "esbuild scripts/scene3d.src.js --bundle --minify --format=iife --target=es2020 --legal-comments=none --outfile=script/scene3d.js"
   },
   "engines": {
     "node": ">=18"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "three": "^0.187.0"
   }
 }
