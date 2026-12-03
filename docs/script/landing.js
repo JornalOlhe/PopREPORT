@@ -258,8 +258,22 @@ async function carregarTop() {
     const chaves = () => faixas.map(x => remember(x));
     document.getElementById('topPlay').onclick = () => window.PopReportPlayer?.tocarLista(chaves(), false);
     document.getElementById('topShuffle').onclick = () => window.PopReportPlayer?.tocarLista(chaves(), true);
-    status.textContent = 'Ranking do Deezer na sua região, atualizado a cada visita.';
   } catch { status.textContent = 'Não foi possível carregar o ranking agora.'; }
+}
+
+// Menu no estilo /frt: fica transparente no topo, ganha fundo ao rolar e mostra o progresso da página.
+function ligarMenu() {
+  const cab = document.querySelector('header'); if (!cab) return;
+  const barra = document.createElement('span'); barra.className = 'hdr-prog'; barra.setAttribute('aria-hidden', 'true'); cab.append(barra);
+  let pedido = false;
+  const atualizar = () => {
+    pedido = false;
+    const max = document.documentElement.scrollHeight - innerHeight;
+    cab.classList.toggle('on', scrollY > 30);
+    barra.style.setProperty('--p', max > 0 ? (scrollY / max).toFixed(4) : 0);
+  };
+  addEventListener('scroll', () => { if (!pedido) { pedido = true; requestAnimationFrame(atualizar); } }, { passive: true });
+  addEventListener('resize', atualizar); atualizar();
 }
 
 document.documentElement.classList.add('js');
@@ -268,6 +282,7 @@ document.addEventListener('DOMContentLoaded', () => {
   if (document.getElementById('fxShow')) new Vitrine(document.getElementById('fxShow')).iniciar();
   new Revelador().iniciar();
   ligarClimas();
+  ligarMenu();
   carregarTop();
   document.readyState === 'complete' ? agendar3D() : addEventListener('load', agendar3D, { once: true });
 });
