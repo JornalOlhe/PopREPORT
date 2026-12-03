@@ -258,7 +258,7 @@ async function carregarTop() {
     const chaves = () => faixas.map(x => remember(x));
     document.getElementById('topPlay').onclick = () => window.PopReportPlayer?.tocarLista(chaves(), false);
     document.getElementById('topShuffle').onclick = () => window.PopReportPlayer?.tocarLista(chaves(), true);
-    status.textContent = 'Ranking mundial do Deezer, atualizado a cada visita.';
+    status.textContent = 'Ranking do Deezer na sua região, atualizado a cada visita.';
   } catch { status.textContent = 'Não foi possível carregar o ranking agora.'; }
 }
 
