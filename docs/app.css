@@ -705,3 +705,11 @@ body.player-aberto{overflow:hidden}
  .tem-3d .hero-copy h1,.tem-3d .hero-copy>p{max-width:56%}
  .tem-3d .cta-lp h2{max-width:52%}
 }
+
+/* === EM ALTA AGORA === */
+#emalta{padding-bottom:clamp(60px,8vw,110px)}
+.top-acoes{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin:32px 0 18px}
+.top-lista{max-width:860px;counter-reset:top}
+.top-lista .track .number{font-family:var(--font-display);font-size:18px;font-weight:700;width:28px;color:var(--accent)}
+.top-lista .track:nth-child(-n+3) .number{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+main{padding-bottom:40px}
