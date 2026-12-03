@@ -251,7 +251,7 @@ function ligarClimas() {
 document.documentElement.classList.add('js');
 document.addEventListener('DOMContentLoaded', () => {
   new Cena().iniciar();
-  new Vitrine(document.getElementById('fxShow')).iniciar();
+  if (document.getElementById('fxShow')) new Vitrine(document.getElementById('fxShow')).iniciar();
   new Revelador().iniciar();
   ligarClimas();
   document.readyState === 'complete' ? agendar3D() : addEventListener('load', agendar3D, { once: true });
