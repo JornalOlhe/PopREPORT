@@ -77,6 +77,7 @@
     const text = `${data?.message || ''} ${data?.hint || ''}`;
     if (data?.code === '23505') return /profiles_display_name/.test(text + (data?.details || '')) ? 'Este nome de usuário já está em uso.' : /playlists/.test(text) ? 'Você já tem uma playlist com esse nome.' : 'Já existe um registro igual.';
     if (data?.code === '23505' && /genres/.test(text + (data?.details || ''))) return 'Já existe um gênero com esse nome.';
+    if (data?.code === '23505' && /shared_songs/.test(text + (data?.details || ''))) return 'Você já adicionou essa música.';
     if (data?.code === '23503') return 'Este registro está em uso por outro e não pode ser removido.';
     if (data?.code === '23514') return 'Algum campo tem valor inválido (links precisam começar com https://).';
     if (/playlist_full/.test(text)) return 'Esta playlist atingiu o limite de 500 músicas.';
@@ -195,6 +196,21 @@
     if (list.length) await rest('artist_genres', { method: 'POST', prefer: 'return=minimal', body: list.map(g => ({ artist_id: id, genre_id: g })) });
   }
 
+  // ---------- CRUD das músicas do botão + (shared_songs) ----------
+  const sharedList = async () => (await rest('shared_songs?select=id,owner_id,spotify_id,shared_by,genre,created_at&order=created_at.desc&limit=100')) || [];
+  async function sharedSave(id, data) {
+    const body = { spotify_id: data.spotify_id, shared_by: data.shared_by, genre: data.genre };
+    const rows = id
+      ? await rest(`shared_songs?id=eq.${Number(id)}`, { method: 'PATCH', prefer: 'return=representation', body })
+      : await rest('shared_songs', { method: 'POST', prefer: 'return=representation', body });
+    if (!rows?.length) throw new Error('Você só pode alterar o que você adicionou.');
+    return rows[0];
+  }
+  async function sharedDelete(id) {
+    const rows = await rest(`shared_songs?id=eq.${Number(id)}`, { method: 'DELETE', prefer: 'return=representation' });
+    if (!rows?.length) throw new Error('Você só pode apagar o que você adicionou.');
+  }
+
   // true quando há configuração pública e o usuário entrou com e-mail e senha.
   function ready() {
     readyPromise ||= (async () => {
@@ -203,5 +219,5 @@
     })();
     return readyPromise;
   }
-  root.PopReportCloud = { ready, signUp, signIn, signOut, collection, songs, catalog, saveProfile, createPlaylist, updatePlaylist, addTrack, removeTrack, deletePlaylist, userId, catalogList, catalogSave, catalogDelete, setArtistGenres };
+  root.PopReportCloud = { ready, signUp, signIn, signOut, collection, songs, catalog, saveProfile, createPlaylist, updatePlaylist, addTrack, removeTrack, deletePlaylist, userId, catalogList, catalogSave, catalogDelete, setArtistGenres, sharedList, sharedSave, sharedDelete };
 })(globalThis);
