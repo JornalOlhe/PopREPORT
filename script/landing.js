@@ -229,11 +229,11 @@ class Vitrine {
   }
 }
 
-// 3D só em telas grandes e máquinas capazes, depois que a página terminou de carregar (deixa o site leve).
+// 3D em qualquer tela (menor no celular), só fora de economia de dados e aparelhos muito fracos, depois que a página terminou de carregar (deixa o site leve).
 function carregar3D() {
   const c = navigator.connection || {};
-  const fraco = c.saveData || /2g/.test(c.effectiveType || '') || (navigator.deviceMemory && navigator.deviceMemory < 4) || (navigator.hardwareConcurrency && navigator.hardwareConcurrency < 4);
-  if (fraco || reduzirMovimento || innerWidth < 1100 || !document.getElementById('scene3d')) return;
+  const fraco = c.saveData || /2g/.test(c.effectiveType || '') || (navigator.deviceMemory && navigator.deviceMemory < 2);
+  if (fraco || reduzirMovimento || !document.getElementById('scene3d')) return;
   const s = document.createElement('script'); s.src = 'script/scene3d.js'; s.defer = true; document.head.append(s);
 }
 function agendar3D() { ('requestIdleCallback' in window) ? requestIdleCallback(carregar3D, { timeout: 2500 }) : setTimeout(carregar3D, 1200); }

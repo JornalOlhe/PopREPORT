@@ -1019,3 +1019,27 @@ html.am-lock{overflow:hidden}
 .am-dlg .am-embed{height:152px;margin:0}
 @media(max-width:560px){.am-row{grid-template-columns:1fr}.am-stage{flex-direction:column;align-items:flex-start;padding-bottom:42px}.am-tip{display:none}}
 @media(prefers-reduced-motion:reduce){.am-disc,.am-eq i,.am-glow,.am-fab::before{animation:none!important}.am-eq i{transform:scaleY(.6)}}
+
+/* === Celular: hero mais compacto, textos menores, números em 3 colunas, botão + menor === */
+@media(max-width:700px){
+  header{min-height:0;padding-top:16px;padding-bottom:12px;gap:10px}
+  header .brand{font-size:1.05rem}
+  .hero-frt,.hero-copy{min-height:84svh}
+  .hero-copy{padding:92px 20px 28px}
+  .hero-copy h1{font-size:clamp(2rem,10.4vw,2.7rem);letter-spacing:-.035em}
+  .hero-copy .eyebrow{margin-bottom:16px;gap:10px}.hero-copy .eyebrow i{width:28px}
+  .hero-copy .search{margin-top:24px}
+  .hero-foot{margin-top:20px;padding-top:16px;gap:12px}
+  .hero-fb{top:12%;width:44vw}
+  .lp-sec{padding-top:44px}
+  .lp-dark{margin-top:56px;padding-top:56px;padding-bottom:48px}
+  .lp-head{gap:14px;padding-top:18px}.lp-head h2{font-size:clamp(1.7rem,8vw,2.2rem);line-height:1.08}
+  .lp-about{max-width:none;gap:20px;margin-top:28px}
+  .lp-lead{font-size:1.2rem;line-height:1.35}.lp-txt{font-size:.95rem;line-height:1.65;max-width:none}
+  .nums{grid-template-columns:repeat(3,1fr);gap:10px;margin-top:56px;padding:28px 16px}
+  .nums strong{font-size:clamp(1.9rem,10vw,2.6rem);letter-spacing:-.04em}
+  .nums p{margin-top:6px;font-size:11px;line-height:1.35}
+  .marq{margin-top:28px;margin-bottom:28px}
+  .am-fab{width:52px;height:52px;right:14px;bottom:14px}.am-fab svg{width:22px;height:22px}
+  footer.ft,.foot-frt{padding-bottom:84px}
+}

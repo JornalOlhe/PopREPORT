@@ -102,7 +102,7 @@ function iniciar() {
   catch { return; } // sem WebGL: fica o vinil em SVG do hero
   document.body.append(canvas); // sai do hero (que tem transform) para poder ficar fixo na tela
   canvas.classList.add('disco-fixo');
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
+  renderer.setPixelRatio(Math.min(devicePixelRatio, innerWidth < 700 ? 1.5 : 1.75));
   renderer.toneMapping = ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
 
   const cena = new Scene();
@@ -146,8 +146,8 @@ function iniciar() {
       for (const o of obs) if (l < o.right && rr > o.left && t < o.bottom && b > o.top) return false;
       return true;
     };
-    const maximo = Math.min(480, (base - topo) * .9, vw * .36);
-    for (let d = maximo; d >= 46; d *= .88) {
+    const cel = vw < 700, maximo = Math.min(cel ? 190 : 480, (base - topo) * .9, vw * (cel ? .46 : .36));
+    for (let d = maximo; d >= (cel ? 56 : 46); d *= .88) {
       let melhor = null, dist = Infinity;
       const passo = Math.max(14, d / 6);
       for (let cx = vw - d / 2 - 12; cx >= d / 2 + 12; cx -= passo) {
@@ -160,7 +160,7 @@ function iniciar() {
       }
       if (melhor) { destino.x = melhor[0]; destino.y = melhor[1]; destino.d = d; return; }
     }
-    destino.x = vw - 40; destino.y = base - 40; destino.d = 46; // último recurso: bem pequeno no canto
+    destino.x = cel ? 36 : vw - 40; destino.y = base - 40; destino.d = cel ? 56 : 46; // último recurso: bem pequeno no canto (à esquerda no celular, longe do botão +)
   }
 
   const atual = { x: vw * .75, y: vh * .5, d: 0 };
