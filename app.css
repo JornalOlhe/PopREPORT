@@ -965,3 +965,6 @@ footer.ft{display:block;max-width:none;margin:80px 0 0;padding:72px 0 0;border-t
 }
 @media(max-width:600px){header nav{gap:14px;flex-wrap:nowrap}header nav a::before{display:none}header nav a{font-size:12px;white-space:nowrap}header nav .auth-btn{margin-left:auto;padding:9px 10px;white-space:nowrap}header nav .auth-btn::after{display:none}}
 @media(min-width:951px){.profile-layout{grid-template-columns:minmax(0,1fr) 400px}}
+
+/* Em alta logo abaixo do hero (ajuste de ordem) */
+.landing-top .lp-sec{padding-top:clamp(40px,6vw,72px)}
