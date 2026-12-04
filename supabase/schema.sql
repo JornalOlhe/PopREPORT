@@ -227,3 +227,5 @@ create policy shared_songs_read on public.shared_songs for select to authenticat
 create policy shared_songs_own_insert on public.shared_songs for insert to authenticated with check (owner_id = (select auth.uid()));
 create policy shared_songs_own_update on public.shared_songs for update to authenticated using (owner_id = (select auth.uid())) with check (owner_id = (select auth.uid()));
 create policy shared_songs_own_delete on public.shared_songs for delete to authenticated using (owner_id = (select auth.uid()));
+
+grant select, insert, update, delete on public.shared_songs to authenticated;

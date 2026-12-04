@@ -19,7 +19,7 @@ const RAIO = 2;
 
 function tela(n) { const c = document.createElement('canvas'); c.width = c.height = n; return [c, c.getContext('2d')]; }
 function textura(c, srgb = false) {
-  const t = new CanvasTexture(c); t.minFilter = LinearMipmapLinearFilter; t.anisotropy = 8;
+  const t = new CanvasTexture(c); t.minFilter = LinearMipmapLinearFilter; t.anisotropy = 4;
   if (srgb) t.colorSpace = SRGBColorSpace; return t;
 }
 
@@ -35,7 +35,7 @@ function superficie(r) {
 }
 
 function mapasDoDisco() {
-  const N = 1024, ANEIS = 1024;
+  const N = 512, ANEIS = 512;
   const rug = new Float32Array(ANEIS), ani = new Float32Array(ANEIS);
   for (let i = 0; i < ANEIS; i++) {
     const [r, a] = superficie((i + .5) / ANEIS);
@@ -98,11 +98,11 @@ function iniciar() {
   const canvas = document.getElementById('scene3d'); if (!canvas) return;
     const reduzir = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let renderer;
-  try { renderer = new WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'high-performance' }); }
+  try { renderer = new WebGLRenderer({ canvas, alpha: true, antialias: false, powerPreference: 'low-power' }); }
   catch { return; } // sem WebGL: fica o vinil em SVG do hero
   document.body.append(canvas); // sai do hero (que tem transform) para poder ficar fixo na tela
   canvas.classList.add('disco-fixo');
-  renderer.setPixelRatio(Math.min(devicePixelRatio, innerWidth < 700 ? 1.5 : 1.75));
+  renderer.setPixelRatio(Math.min(devicePixelRatio, innerWidth < 700 ? 1 : 1.25));
   renderer.toneMapping = ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
 
   const cena = new Scene();
@@ -168,9 +168,12 @@ function iniciar() {
   addEventListener('pointermove', e => { mx = e.clientX / vw * 2 - 1; my = e.clientY / vh * 2 - 1; }, { passive: true });
   addEventListener('scroll', () => { velocidade += (scrollY - ultimoScroll) * .0009; ultimoScroll = scrollY; precisaLugar = true; pedir(); }, { passive: true });
 
-  function quadro() {
+  let ultimoQuadro = 0;
+  function quadro(agora) {
     rodando = false;
     if (!visivel) return;
+    if (agora - ultimoQuadro < 33) { pedir(); return; }
+    ultimoQuadro = agora;
     if (precisaLugar || ++quadros % 20 === 0) { lugarLivre(); precisaLugar = false; }
     if (primeiro) { Object.assign(atual, destino); primeiro = false; }
     const k = reduzir ? 1 : .12;
