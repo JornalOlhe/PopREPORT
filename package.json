@@ -4,6 +4,7 @@
   "private": true,
   "description": "PopReport - descoberta musical e playlists por artista/álbum (Deezer + Supabase)",
   "scripts": {
+    "start": "node scripts/preview-pages.cjs",
     "build:pages": "node scripts/build-pages.cjs",
     "preview:pages": "node scripts/preview-pages.cjs",
     "test": "node test/unit.cjs",
